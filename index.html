@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operación Jacarandá - El caso de la base de datos perdida</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,800;1,400&family=Nunito+Sans:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f3eefa;--papel:#fff;--linea:#d9cbee;--texto:#2a1d3d;--suave:#6e5f86;--morado:#5b2a86;--lila:#e9def7;--ok:#1f7a4f;--mal:#b03a2e;--term:#1d1530;--tterm:#e9e1f7;--oro:#f5c76b}
+@media(prefers-color-scheme:dark){:root{--fondo:#151020;--papel:#201832;--linea:#3a2d55;--texto:#ece6f7;--suave:#a99bc2;--morado:#a77be0;--lila:#2c2045;--ok:#5fd39b;--mal:#ff8f80;--term:#0d0916}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.55 "Nunito Sans",system-ui,sans-serif}
+code,textarea,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{background:var(--lila);padding:1px 5px;border-radius:4px;font-size:.88em}
+
+header{background:#5b2a86;color:#fff;padding:22px 28px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;
+background-image:radial-gradient(circle at 90% 20%,#8a55c4 0 60px,transparent 61px),radial-gradient(circle at 80% 90%,#7440a8 0 40px,transparent 41px)}
+.marca{display:flex;align-items:center;gap:16px}
+.logo{width:84px;height:84px;border-radius:50%;background:#fff;padding:4px;flex:none;box-shadow:0 0 0 3px #b896e0}
+header h1{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:clamp(1.6rem,4vw,2.4rem);margin:0;line-height:1.1}
+header p{margin:4px 0 0;color:#e3d4f5}
+.marcador{text-align:right}
+.marcador strong{font-family:Fraunces,Georgia,serif;font-size:2.4rem;display:block;line-height:1}
+.marcador button{margin-top:6px;background:transparent;color:#fff;border-color:#b896e0}
+
+.cita{max-width:1300px;margin:24px auto 0;padding:0 24px}
+.personaje{display:flex;gap:16px;align-items:flex-start}
+.avatar{flex:none;width:84px;height:84px;border-radius:50%;background:var(--lila);border:3px solid var(--morado);display:grid;place-items:center;font-size:2.8rem}
+.bocadillo{position:relative;flex:1;background:var(--papel);border:2px solid var(--morado);border-radius:14px;padding:12px 18px;min-height:84px}
+.bocadillo::before{content:"";position:absolute;left:-12px;top:28px;border:10px solid transparent;border-right-color:var(--morado);border-left:0}
+.bocadillo b{font-family:Fraunces,Georgia,serif;color:var(--morado)}
+#habla{margin:4px 0 0;font-size:1.05rem}
+.bocadillo.pista{border-color:#c99a2e}.bocadillo.malo{border-color:var(--mal)}.bocadillo.bueno{border-color:var(--ok)}
+.cita blockquote{margin:0;padding:18px 22px;background:var(--papel);border-left:6px solid var(--morado);border-radius:0 10px 10px 0;font-family:Fraunces,Georgia,serif;font-style:italic;font-size:1.1rem}
+.cita footer{font-style:normal;font-family:"Nunito Sans",sans-serif;font-size:.9rem;color:var(--suave);margin-top:8px}
+
+main{max-width:1300px;margin:0 auto;padding:20px 24px 40px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:22px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.25rem;margin:0 0 10px}
+
+.terminal{background:var(--term);border-radius:14px;padding:16px;box-shadow:0 10px 30px -18px #5b2a86}
+.terminal textarea{width:100%;min-height:120px;background:transparent;color:var(--tterm);border:1px solid #3b2e57;border-radius:8px;padding:12px;font-size:.95rem;resize:vertical}
+.botones{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,select{font:inherit;font-size:.92rem;padding:8px 14px;border-radius:8px;border:1px solid var(--linea);background:var(--papel);color:var(--texto);cursor:pointer}
+.terminal button{background:#2c2145;color:var(--tterm);border-color:#3b2e57}
+.terminal button.principal,button.principal{background:var(--oro);color:#2a1d3d;border-color:var(--oro);font-weight:700}
+button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+
+#con{margin-top:14px;border-top:1px dashed #3b2e57;padding-top:10px;max-height:360px;overflow:auto;color:var(--tterm);font:.82rem/1.6 "JetBrains Mono",monospace}
+#con p{margin:0 0 6px}
+#con .cmd{color:#c9a6f2}#con .ok{color:#7ee2b0}#con .err{color:#ff8f80}#con .aviso{color:var(--oro);font-weight:600}
+#con table{border-collapse:collapse;margin:6px 0}#con th,#con td{border:1px solid #3b2e57;padding:3px 8px;text-align:left}#con th{color:#c9a6f2}
+
+.esquema{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;margin-top:22px}
+.tabla{flex:0 0 auto;min-width:190px;background:var(--papel);border:1px solid var(--linea);border-radius:10px;overflow:hidden;font-size:.85rem}
+.tabla h3{margin:0;padding:8px 12px;background:var(--morado);color:#fff;font-size:.9rem;display:flex;justify-content:space-between;gap:10px}
+.tabla h3 span{font-weight:400;opacity:.8}
+.tabla div{display:grid;grid-template-columns:1fr auto 26px;gap:8px;padding:4px 12px;border-top:1px solid var(--linea)}
+.tabla .tipo{color:var(--suave);font-family:"JetBrains Mono",monospace;font-size:.78rem}
+.pk{font-family:"JetBrains Mono",monospace;font-size:.7rem;font-weight:700;color:var(--morado)}
+
+aside .caja{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:16px;margin-bottom:16px}
+.actual{border:2px solid var(--morado)!important}
+.actual .num{font-family:Fraunces,Georgia,serif;font-size:2.2rem;color:var(--morado);line-height:1}
+.actual h3{margin:4px 0}.actual p{margin:4px 0 8px;color:var(--suave)}
+.progreso{height:8px;background:var(--lila);border-radius:4px;overflow:hidden;margin-bottom:10px}
+.progreso i{display:block;height:100%;background:var(--morado);transition:width .5s}
+ol.misiones{margin:0;padding:0;list-style:none}
+ol.misiones li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--linea)}
+ol.misiones li:last-child{border:0}
+ol.misiones .n{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:.78rem;background:var(--lila);color:var(--morado);font-weight:700}
+ol.misiones li.hecha{color:var(--suave);text-decoration:line-through}
+ol.misiones li.hecha .n{background:var(--ok);color:#fff}
+ol.misiones li.cur{font-weight:700}
+.nota{font-size:.88rem;color:var(--suave);margin:0 0 10px}
+#fin{margin:10px 0 0;font-weight:700}#fin.bien{color:var(--ok)}#fin.mal{color:var(--mal)}
+#his{width:100%;font-family:"JetBrains Mono",monospace;font-size:.78rem}
+details pre{white-space:pre-wrap;font-size:.78rem;color:var(--suave);margin:8px 0 0}
+summary{cursor:pointer;font-weight:700}
+.sube{animation:sube .5s ease}@keyframes sube{from{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.sube{animation:none}.progreso i{transition:none}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="marca"><img class="logo" src="data:image/webp;base64,UklGRqICAABXRUJQVlA4IJYCAACwDQCdASo8ADwAPxFysFCsJqSirBqtmYAiCUAanGrZxvLI5XHAnSZM5rR8y0EIVJSgLqVaaosdfwg3FjUNJtUTcOFXDKVltKaZO3Zg16pxBjR6CXmsVz9Tw9dU77sp5IeeSwnjb+NtyJoH72vp4YAFdNS5Fu+AAP78d0D+hdjWsEvundmD14YDMStOA+i2zMsxCnI0APe38gAyphlhYyz3ln75mInBmuhKcgggZY9iBz6apXZ2AdkBNBvuY4iTbjOC323FqqQ1Yp1LUZhUhLHBmON3TNl2minKY1fS1k56gb+Oxu6NOHTb/mphYg18utTvtOD2R1O2qO4sLqzytUbhZ/a84L3eqy4LTPwXj/tXGqkxzkHhXs/Fs1spPuUJ7Bi2+8zSqICOuRRnHaA8EoA3ssZjC+ODNRNApwr7dmT1TvH8rqrghINEDgvIOKL0X+q1kyg23pJifm4LUghuBpZr1hNZBv8Bt+D33HSviMwcTdYoaENOiRAzYCagHJv2t1wm8JYsCmrIxVjSKvaf1EpQ2luUsyEtCbS6uqpAtSUpmkVdMtLTBhEPwDtSayYDluCghjVFVSbR1DAf4+2TNqLguLc4f9sysDfU3gRqVq4h42blKXIVkpztoyain/QXGSq7nOj+MSMUOo/7aEKjbx8Oc1A54+HCZa9BCcf3BErFb0uv/poORfSmVWeOAusdeLPGDzVorDASnfL/qP7n+8/KKSUKqLzgj/M+P6alY+X+vMVX0VfMtCCxPRQ+ddlBY9Q8CXN3P8DX1c5igCyDXsUA2t1bN0Pl34TmlSzbI1mjVRkqd5jPYvooQiOFLVP5KgfkzDNN/mW+0LwWYIT0u8l0OTVk7mMfYJY7ZOwZZWphEL6PE4AAAA==" alt="Logo del IES Jacarandá, Brenes-Sevilla"><div><h1>Operación Jacarandá</h1><p>El caso de la base de datos perdida · IES Jacarandá, Brenes · 1º DAW</p></div></div>
+<div class="marcador"><strong id="pts">0</strong>puntos<br><button onclick="reset()">Empezar de nuevo</button></div>
+</header>
+
+<section class="cita"><div class="personaje"><div class="avatar" aria-hidden="true">🧔</div>
+<div class="bocadillo" id="bocadillo"><b>Manolo, el conserje</b><p id="habla" aria-live="polite"></p></div></div></section>
+
+<main>
+<section>
+<div class="terminal">
+<textarea id="sql" spellcheck="false" placeholder="Escribe SQL... (Ctrl + Enter para ejecutar)"></textarea>
+<div class="botones">
+<button class="principal" onclick="run()">Ejecutar</button>
+<button onclick="document.getElementById('sql').value=''">Limpiar</button>
+<button onclick="ex('SHOW TABLES');draw()">SHOW TABLES</button>
+<button onclick="pista()">Pedir ayuda (−25 pts)</button>
+</div>
+<div id="con"></div>
+</div>
+<div class="esquema" id="sch"></div>
+</section>
+
+<aside>
+<div class="caja actual" id="actual"></div>
+<div class="caja"><h2>Cuaderno de misiones <span class="mono" id="cnt"></span></h2><div class="progreso"><i id="bar"></i></div><ol class="misiones" id="mis"></ol></div>
+<div class="caja"><h2>Señalar al culpable</h2>
+<p class="nota">Se desbloquea al terminar las misiones. Cruza <code>pistas</code>, <code>alumnos</code> y <code>accesos</code> con SELECT. Acertar: +100. Fallar: −50.</p>
+<div class="botones"><select id="sus" disabled><option value="">Elige sospechoso...</option></select><button class="principal" id="btnAcc" onclick="acusar()" disabled>Acusar</button></div>
+<p id="fin"></p></div>
+<div class="caja"><h2>Historial</h2><p class="nota">Elige una sentencia para recuperarla.</p><select id="his" size="7"></select></div>
+<details class="caja"><summary>Chuleta DDL</summary><pre>CREATE TABLE t (id INT PRIMARY KEY, x VARCHAR(30));
+ALTER TABLE t ADD col TIPO;
+ALTER TABLE t MODIFY col TIPO(n);
+ALTER TABLE t DROP COLUMN col;
+TRUNCATE TABLE t;   -- vacía, conserva la tabla
+DROP TABLE t;       -- elimina la tabla
+DESCRIBE t;  SHOW TABLES;
+SELECT * FROM t WHERE col = valor;</pre></details>
+</aside>
+</main>
+
+<script>
+const C=(n,t,l,pk)=>({n,t:t.toUpperCase(),l:l||null,pk:!!pk});
+const PISTAS=['El sabotaje se lanzó a las 23:47 exactas, según el reloj del servidor.','Para borrar tablas hacía falta nivel_acceso 3 o superior.','La IP completa del atacante era 10.0.2.66.','El atacante no estaba en el Aula 7: ese equipo no tiene permisos de escritura.','La puerta trasera la creó alguien de 2º DAW.','Lee las IPs de accesos con calma: la del culpable coincide con la pista 3.'];
+const MIS=[
+{t:'Reconstruir la tabla de notas',k:'CREATE TABLE',d:'Crea la tabla notas con las columnas id (clave primaria), alumno_id y nota.',h:'CREATE TABLE notas (id INT PRIMARY KEY, alumno_id INT, nota DECIMAL(4,2));',c:()=>{const x=D.notas;return x&&['id','alumno_id','nota'].every(n=>x.c.some(c=>c.n==n))}},
+{t:'Añadir el email del alumnado',k:'ALTER ADD',d:'A la tabla alumnos le falta la columna email.',h:'ALTER TABLE alumnos ADD email VARCHAR(100);',c:()=>has('alumnos','email')},
+{t:'Ampliar la IP recortada',k:'ALTER MODIFY',d:'La columna ip de accesos solo guarda 6 caracteres y las IPs salen cortadas.',h:'Las IPs miden hasta 15 caracteres: ALTER TABLE accesos MODIFY ip VARCHAR(15);',c:()=>{const c=col('accesos','ip');return c&&c.l>=15}},
+{t:'Eliminar la columna corrupta',k:'ALTER DROP',d:'La tabla alumnos tiene una columna llena de basura.',h:'ALTER TABLE alumnos DROP COLUMN columna_corrupta;',c:()=>D.alumnos&&!has('alumnos','columna_corrupta')},
+{t:'Vaciar los logs sin borrar la tabla',k:'TRUNCATE',d:'logs_temp está saturada, pero la tabla debe seguir existiendo.',h:'TRUNCATE no borra la estructura: TRUNCATE TABLE logs_temp;',c:()=>D.logs_temp&&!D.logs_temp.r.length},
+{t:'Neutralizar la puerta trasera',k:'DROP TABLE',d:'El atacante dejó una tabla que puede volver a borrarlo todo.',h:'DROP TABLE puerta_trasera;',c:()=>!D.puerta_trasera}];
+const PROT=['alumnos','accesos','pistas','logs_temp'];
+let D,done,pts,hist,cerrado;
+function add(n){pts=Math.max(0,pts+n)}
+function init(){D={
+alumnos:{c:[C('id','INT',0,1),C('nombre','VARCHAR',50),C('curso','VARCHAR',10),C('nivel_acceso','INT'),C('columna_corrupta','TEXT')],r:[[1,'Lucía Romero','1DAW',1],[2,'Sergio Ruiz','1DAW',3],[3,'Marta Gil','2DAW',1],[4,'Pablo Navarro','2DAW',3],[5,'Irene Campos','2DAW',3],[6,'Antonio Cruz (prof.)','PROFESOR',5]].map(a=>({id:a[0],nombre:a[1],curso:a[2],nivel_acceso:a[3],columna_corrupta:'#&%¿¡'}))},
+accesos:{c:[C('id','INT',0,1),C('alumno_id','INT'),C('hora','VARCHAR',8),C('aula','VARCHAR',20),C('ip','VARCHAR',6)],r:[[1,1,'18:05','Aula 7','10.0.7.12'],[2,2,'23:40','Biblioteca','10.0.5.31'],[3,3,'23:47','Aula 7','10.0.7.15'],[4,5,'23:47','Informática 2','10.0.2.61'],[5,4,'23:47','Informática 2','10.0.2.66'],[6,6,'23:15','Sala profes','10.0.9.2']].map(a=>({id:a[0],alumno_id:a[1],hora:a[2],aula:a[3],ip:a[4]}))},
+logs_temp:{c:[C('id','INT',0,1),C('evento','VARCHAR',100)],r:[{id:1,evento:'ERROR 1146 x9999'},{id:2,evento:'disk full'},{id:3,evento:'spam'}]},
+puerta_trasera:{c:[C('id','INT',0,1),C('cmd','TEXT')],r:[{id:1,cmd:'DROP DATABASE jacaranda_bd'}]},
+pistas:{c:[C('id','INT',0,1),C('mision','INT'),C('mensaje','TEXT')],r:[]}};
+done=[];pts=0;hist=[];cerrado=false;ultimo=0;}
+const has=(t,n)=>!!col(t,n),col=(t,n)=>D[t]&&D[t].c.find(c=>c.n==n);
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]);
+function log(h){$('con').insertAdjacentHTML('beforeend','<p>'+h+'</p>')}
+function parseCol(s){const m=s.trim().match(/^(\w+)\s+(\w+)(?:\s*\((\d+)(?:\s*,\s*\d+)?\))?(.*)$/i);if(!m)throw'Definición de columna no válida: '+s;return C(m[1].toLowerCase(),m[2],m[3]&&+m[3],/primary\s+key/i.test(m[4]))}
+function split(b){let d=0,o=[],cur='';for(const ch of b){if(ch=='(')d++;if(ch==')')d--;if(ch==','&&!d){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o}
+function need(t){if(!D[t])throw`ERROR 1146: la tabla '${t}' no existe.`;return D[t]}
+function ex(s){s=s.trim().replace(/;$/,'').trim();if(!s)return;log('<span class="cmd">mysql&gt; '+esc(s)+'</span>');hist.unshift(s);let m,L=x=>x.toLowerCase();
+try{
+if(/^show\s+tables$/i.test(s))return log('<span class="ok">'+Object.keys(D).join(', ')+'</span>');
+if(m=s.match(/^(?:describe|desc)\s+(\w+)$/i)){const t=need(L(m[1]));return tab(t.c.map(c=>({campo:c.n,tipo:c.t+(c.l?`(${c.l})`:''),clave:c.pk?'PK':''})))}
+if(m=s.match(/^create\s+table\s+(\w+)\s*\(([\s\S]+)\)$/i)){const n=L(m[1]);if(D[n])throw`ERROR 1050: la tabla '${n}' ya existe.`;const t={c:[],r:[]};split(m[2]).forEach(p=>{const pk=p.match(/^\s*primary\s+key\s*\((\w+)\)/i);if(pk){const c=t.c.find(c=>c.n==L(pk[1]));if(c)c.pk=1}else if(!/^\s*(foreign|constraint|unique|key)/i.test(p))t.c.push(parseCol(p))});D[n]=t;return ok(`Tabla '${n}' creada con ${t.c.length} columnas.`)}
+if(m=s.match(/^alter\s+table\s+(\w+)\s+add\s+(?:column\s+)?(.+)$/i)){const t=need(L(m[1])),c=parseCol(m[2]);if(t.c.some(x=>x.n==c.n))throw`ERROR 1060: la columna '${c.n}' ya existe.`;t.c.push(c);return ok(`Columna '${c.n}' añadida.`)}
+if(m=s.match(/^alter\s+table\s+(\w+)\s+modify\s+(?:column\s+)?(.+)$/i)){const t=need(L(m[1])),c=parseCol(m[2]),i=t.c.findIndex(x=>x.n==c.n);if(i<0)throw`ERROR 1054: columna '${c.n}' desconocida.`;c.pk=t.c[i].pk;t.c[i]=c;return ok(`Columna '${c.n}' modificada a ${c.t}${c.l?`(${c.l})`:''}.`)}
+if(m=s.match(/^alter\s+table\s+(\w+)\s+drop\s+(?:column\s+)?(\w+)$/i)){const t=need(L(m[1])),n=L(m[2]);if(!has(L(m[1]),n))throw`ERROR 1091: no existe la columna '${n}'.`;if(col(L(m[1]),n).pk)throw'No borres la clave primaria: la necesitas.';t.c=t.c.filter(c=>c.n!=n);t.r.forEach(r=>delete r[n]);return ok(`Columna '${n}' eliminada.`)}
+if(m=s.match(/^truncate\s+(?:table\s+)?(\w+)$/i)){const n=L(m[1]),t=need(n);if(n!='logs_temp')throw`'${n}' contiene pruebas. No la vacíes.`;t.r=[];return ok(`Tabla '${n}' vaciada. Estructura intacta.`)}
+if(m=s.match(/^drop\s+table\s+(?:if\s+exists\s+)?(\w+)$/i)){const n=L(m[1]);need(n);if(PROT.includes(n)){throw`'${n}' es una prueba del caso. ¡No se borra!`}delete D[n];return ok(`Tabla '${n}' eliminada.`)}
+if(m=s.match(/^select\s+\*\s+from\s+(\w+)(?:\s+where\s+(\w+)\s*=\s*'?([^']*?)'?)?$/i)){const t=need(L(m[1]));let r=t.r;if(m[2])r=r.filter(x=>String(x[L(m[2])])==m[3]);return tab(r.map(x=>{const o={};t.c.forEach(c=>{let v=x[c.n]??'NULL';if(c.l&&c.t=='VARCHAR')v=String(v).slice(0,c.l);o[c.n]=v});return o}),t.c.map(c=>c.n))}
+throw'Sentencia no reconocida. Mira la chuleta DDL.';
+}catch(e){add(-50);log('<span class="err">Error: '+esc(e)+' (−50)</span>');habla(QUEJAS[Math.floor(Math.random()*QUEJAS.length)]+' Te quito 50 puntos.','malo')}}
+function ok(t){log('<span class="ok">'+t+'</span>')}
+function tab(r,h){if(!r.length)return ok('Empty set (0 filas).');h=h||Object.keys(r[0]);log(`<span class="ok">${r.length} fila(s).</span><table><tr>${h.map(k=>`<th>${k}</th>`).join('')}</tr>${r.map(x=>`<tr>${h.map(k=>`<td>${esc(x[k])}</td>`).join('')}</tr>`).join('')}</table>`)}
+function check(){MIS.forEach((m,i)=>{if(!done.includes(i)&&m.c()){done.push(i);add(100);habla(`¡Bien hecho! Has superado «${m.t}» y ganas 100 puntos. Mientras arreglabas eso he encontrado una nota en el servidor: «${PISTAS[i]}»`,'pista');D.pistas.r.push({id:D.pistas.r.length+1,mision:i+1,mensaje:PISTAS[i]});log(`<span class="aviso">Misión «${m.t}» superada: +100. Nueva fila en pistas: SELECT * FROM pistas;</span>`)}})}
+function run(){$('sql').value.split(';').forEach(ex);check();draw()}
+function pista(){const i=MIS.findIndex((m,i)=>!done.includes(i));if(i<0)return habla('Ya está todo reparado, criatura. Ahora tira de SELECT sobre pistas, alumnos y accesos y dime quién fue.','pista');
+if(pts<25){log('<span class="err">Ayuda denegada: necesitas 25 puntos y tienes '+pts+'.</span>');return habla(`Sin puntos no hay ayuda. Necesitas 25 y tienes ${pts}. Prueba tú primero, que la chuleta DDL está ahí para algo.`,'malo')}
+add(-25);log('<span class="aviso">Ayuda usada (−25)</span>');habla('Te echo una mano, pero te cuesta 25 puntos. '+MIS[i].h,'pista');draw()}
+function acusar(){const v=$('sus').value;if(!v||cerrado)return;if(v=='4'){cerrado=true;add(100);habla('¡Lo sabía! Pablo Navarro tenía nivel de acceso 3, estaba en Informática 2 a las 23:47 y su IP era la 10.0.2.66. Ya puedo cerrar el instituto tranquilo. ¡Enhorabuena, detective!','bueno');$('fin').className='bien';$('fin').textContent=`Caso cerrado: Pablo Navarro (2º DAW, nivel 3, Informática 2, IP 10.0.2.66). +100. Puntuación final: ${pts}.`}else{add(-50);habla('Esa persona tiene coartada, no te precipites. Vuelve a mirar las pistas y los accesos. Te quito 50 puntos.','malo');$('fin').className='mal';$('fin').textContent='Esa persona tiene coartada. Revisa las pistas. −50.'}draw()}
+let ultimo=0,tHabla;
+const QUEJAS=['Uy, eso no lo entiende el servidor.','Ojo, que así no se escribe.','Eso ha petado. Revisa la sintaxis.','Mal vamos... mira la chuleta DDL.'];
+function habla(t,tipo){const p=$('habla'),b=$('bocadillo');b.className='bocadillo '+(tipo||'');clearInterval(tHabla);
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){p.textContent=t;return}
+let i=0;p.textContent='';tHabla=setInterval(()=>{p.textContent=t.slice(0,++i);if(i>=t.length)clearInterval(tHabla)},18)}
+function draw(){$('pts').textContent=pts;if(pts>ultimo){$('pts').classList.remove('sube');void $('pts').offsetWidth;$('pts').classList.add('sube')}ultimo=pts;
+$('cnt').textContent=`${done.length}/${MIS.length}`;$('bar').style.width=done.length/MIS.length*100+'%';
+const cur=MIS.findIndex((m,i)=>!done.includes(i));
+$('actual').innerHTML=cur<0?'<div class="num">✔</div><h3>Esquema restaurado</h3><p>Ahora investiga con SELECT y señala al culpable.</p>':`<div class="num">${cur+1}</div><h3>${MIS[cur].t}</h3><p>${MIS[cur].d}</p><code>${MIS[cur].k}</code>`;
+$('mis').innerHTML=MIS.map((m,i)=>`<li class="${done.includes(i)?'hecha':i==cur?'cur':''}"><span class="n">${done.includes(i)?'✔':i+1}</span>${m.t}</li>`).join('');
+$('sch').innerHTML=Object.entries(D).map(([n,t])=>`<div class="tabla"><h3>${n}<span>${t.r.length} filas</span></h3>${t.c.map(c=>`<div><span>${c.n}</span><span class="tipo">${c.t}${c.l?`(${c.l})`:''}</span><span class="pk">${c.pk?'PK':''}</span></div>`).join('')}</div>`).join('');
+$('his').innerHTML=hist.slice(0,30).map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
+const lock=done.length<MIS.length;$('sus').disabled=lock;$('btnAcc').disabled=lock}
+$('his').addEventListener('change',e=>{$('sql').value=hist[e.target.value]+';';$('sql').focus()});
+function reset(){init();habla('¡Menos mal que has venido! El jueves a las 23:47, cuando yo cerraba, alguien se coló en el servidor y se cargó jacaranda_bd, la base de datos de notas de Bases de Datos. Falta la tabla de notas, hay columnas rotas y una puerta trasera. El lunes es el claustro. Arréglala con DDL y por cada misión te daré una pista.');$('con').innerHTML='';$('fin').textContent='';$('fin').className='';log('<span class="aviso">Conectado a jacaranda_bd. Lee la misión actual o escribe SHOW TABLES;</span>');draw()}
+$('sql').addEventListener('keydown',e=>{if(e.ctrlKey&&e.key=='Enter'){e.preventDefault();run()}});
+['Lucía Romero','Sergio Ruiz','Marta Gil','Pablo Navarro','Irene Campos','Antonio Cruz (prof.)'].forEach((n,i)=>$('sus').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n}</option>`));
+reset();
+</script>
+</body>
+</html>
